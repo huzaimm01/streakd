@@ -61,6 +61,15 @@ export async function build() {
   await app.register(jwt, { secret: cfg.jwtSecret, sign: { expiresIn: cfg.accessTtl } });
   await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
 
+  // Security headers. This API serves no HTML, so no CSP is needed here;
+  // the GitHub Pages frontend cannot set response headers, so any CSP for
+  // it is a separate (needs-decision) item.
+  app.addHook('onRequest', async (_req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'no-referrer');
+  });
+
   app.setErrorHandler((err: any, _req, reply) => {
     if (err instanceof ZodError) return reply.code(400).send({ error: 'Invalid input', details: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`) });
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message });
