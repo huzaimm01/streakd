@@ -1,7 +1,13 @@
 export type Role = 'owner' | 'admin' | 'member';
 export type Theme = 'system' | 'light' | 'dark';
 export type Mode = 'dark' | 'light';
-export interface User { id: string; email: string; displayName: string }
+export interface User { id: string; email: string; displayName: string; username?: string | null }
+export interface Friend { userId: string; displayName: string; username: string | null }
+export interface FriendRequest { id: string; status: string; createdAt: string; user: Friend }
+export interface FriendRequests { incoming: FriendRequest[]; outgoing: FriendRequest[] }
+export interface CompareEntry { raw: string; value: number | null; success: boolean; points: number }
+export interface ComparePlayer extends Friend { you: boolean; today: Record<string, CompareEntry>; streak: Streak; monthPoints: number }
+export interface Compare { date: string; month: string; players: ComparePlayer[] }
 export interface GameSub { gameId: string; active: boolean; custom?: boolean; name?: string; description?: string; inputHint?: string }
 export interface Member { userId: string; role: Role; displayName?: string }
 export interface Group {

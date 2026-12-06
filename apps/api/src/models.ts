@@ -6,7 +6,19 @@ export const User = model('User', new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true },
   displayName: { type: String, required: true, trim: true, maxlength: 40 },
+  // Unique handle for friends: 3-20 lowercase letters, numbers or _.
+  // Sparse so accounts created before usernames keep working until they claim one.
+  username: { type: String, unique: true, sparse: true, lowercase: true, trim: true, minlength: 3, maxlength: 20, match: /^[a-z0-9_]{3,20}$/ },
 }, { timestamps: true }));
+
+// A friend request is a directed edge; acceptance makes it mutual.
+// The unique ordered pair blocks a second request in the same direction;
+// the request route also checks the reverse direction, so at most one
+// pending/accepted row can ever exist between two users.
+export const Friendship = model('Friendship', new Schema({
+  requesterId: oid('User'), recipientId: oid('User'),
+  status: { type: String, enum: ['pending', 'accepted'], default: 'pending' },
+}, { timestamps: true }).index({ requesterId: 1, recipientId: 1 }, { unique: true }).index({ recipientId: 1, status: 1 }));
 
 export const RefreshToken = model('RefreshToken', new Schema({
   userId: oid('User'), tokenHash: { type: String, required: true, unique: true },

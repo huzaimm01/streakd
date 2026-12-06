@@ -213,6 +213,24 @@ h1,h2,h3,p{margin:0}h1,h2,h3,.brand{font-family:"Space Grotesk",Manrope,system-u
 @media(max-width:520px){.page{padding-left:16px;padding-right:16px}.strip{padding:14px}.strip-stat .num{font-size:26px}.hero-ring svg{width:56px;height:56px}.gcards{gap:14px}}
 @media(prefers-reduced-motion:reduce){.orb,.flame-big,.hm-grid i,.skeleton::after,.chip.live::before{animation:none!important}}
 
-/* Shown while the API is waking from Render's free-tier sleep: requests
-   retry in the background, so this is a status note, not an error. */
+/* ---------- friends ---------- */
+.add-friend{display:flex;gap:10px;padding:14px;border-radius:16px}
+.add-friend .input{flex:1;min-width:0}
+@media(max-width:520px){.add-friend{flex-direction:column}.add-friend .btn{width:100%}}
+.cmp-wrap{border-radius:16px;overflow-x:auto}
+.cmp{width:100%;border-collapse:collapse;font-size:14px}
+.cmp th,.cmp td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.cmp tr:last-child th,.cmp tr:last-child td{border-bottom:0}
+.cmp th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);font-weight:800}
+.cmp td b{display:block;font-size:16px}
+.cmp td .pts{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.cmp-game{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.cmp-game svg{color:var(--accent)}
+.h2h{border-radius:16px;padding:18px;margin:16px 0 4px}
+.h2h-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.h2h-head h3{font-size:18px;letter-spacing:-.01em}
+.h2h-rows{display:grid;gap:2px;margin-bottom:14px}
+.h2h-row{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.h2h-row:last-child{border-bottom:0}
+.h2h-row .win{color:var(--accent);font-weight:800}
 .wake-pill{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:200;padding:8px 16px;border-radius:99px;background:color-mix(in srgb,var(--sheet) 78%,transparent);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--glass-b);font-size:13px;font-weight:600;box-shadow:0 16px 40px -14px var(--shadow)}

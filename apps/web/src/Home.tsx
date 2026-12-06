@@ -1,6 +1,7 @@
 import { motion, useSpring } from 'framer-motion';
-import type { PointerEvent } from 'react';
-import { Avatar, ColorLine, Icon, Menu, ThemeSwitch } from './ui';
+import { useState, type PointerEvent } from 'react';
+import { Avatar, ColorLine, Icon, Menu, Segmented, ThemeSwitch } from './ui';
+import { FriendsView } from './Friends';
 import { meta } from './Sheets';
 import type { CatalogGame, Group, Theme, User } from './types';
 
@@ -45,11 +46,12 @@ function GroupCard({ g, cat, i, streak, onOpen }: { g: Group; cat: CatalogGame[]
   </motion.div>;
 }
 
-export function Home({ user, groups, cat, streaks, theme, setTheme, onOpen, onAdd, onAccount, onLogout, onLogScores }: {
-  user: User; groups: Group[] | null; cat: CatalogGame[]; streaks: Record<string, number>; theme: Theme; setTheme: (t: Theme) => void;
+export function Home({ user, setUser, groups, cat, streaks, theme, setTheme, onOpen, onAdd, onAccount, onLogout, onLogScores }: {
+  user: User; setUser: (u: User) => void; groups: Group[] | null; cat: CatalogGame[]; streaks: Record<string, number>; theme: Theme; setTheme: (t: Theme) => void;
   onOpen: (id: string) => void; onAdd: (tab: 'create' | 'join') => void; onAccount: () => void; onLogout: () => void; onLogScores: () => void;
 }) {
   const first = user.displayName.split(' ')[0];
+  const [tab, setTab] = useState<'groups' | 'friends'>('groups');
   return <div className="page">
     <header className="top">
       <span className="brand sm"><span className="brand-mark"><Icon name="flame" size={16} /></span>Streak’d</span>
@@ -58,24 +60,28 @@ export function Home({ user, groups, cat, streaks, theme, setTheme, onOpen, onAd
     </header>
 
     <p className="mute home-greet">{hello()}, {first}</p>
-    <div className="home-head">
-      <h1>Your Groups</h1>
-      <div style={{ display: 'flex', gap: 8 }}>
-        {groups && groups.length > 0 && <button className="btn glass sm" onClick={onLogScores}><Icon name="check" size={16} />Log scores</button>}
-        <button className="btn primary sm" onClick={() => onAdd('create')}><Icon name="plus" size={16} />New</button>
+    <div className="seg-wrap"><Segmented id="home" value={tab} onChange={(v) => setTab(v as 'groups' | 'friends')} options={[{ id: 'groups', label: 'Groups' }, { id: 'friends', label: 'Friends' }]} /></div>
+
+    {tab === 'friends' ? <FriendsView user={user} setUser={setUser} cat={cat} /> : <>
+      <div className="home-head">
+        <h1>Your Groups</h1>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {groups && groups.length > 0 && <button className="btn glass sm" onClick={onLogScores}><Icon name="check" size={16} />Log scores</button>}
+          <button className="btn primary sm" onClick={() => onAdd('create')}><Icon name="plus" size={16} />New</button>
+        </div>
       </div>
-    </div>
 
-    {groups === null && <div className="gcards">{[0, 1, 2].map((i) => <div key={i} className="glass gcard skeleton" />)}</div>}
+      {groups === null && <div className="gcards">{[0, 1, 2].map((i) => <div key={i} className="glass gcard skeleton" />)}</div>}
 
-    {groups && groups.length === 0 && <motion.div className="glass empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }}>
-      <span className="empty-ico"><Icon name="flame" size={30} /></span>
-      <h2>Start a streak with friends</h2><p className="mute">Create a group for your daily puzzles, or join one with an invite code.</p>
-      <div className="row-actions"><button className="btn primary" onClick={() => onAdd('create')}><Icon name="plus" size={18} />Create a group</button><button className="btn glass" onClick={() => onAdd('join')}>Join with a code</button></div>
-    </motion.div>}
+      {groups && groups.length === 0 && <motion.div className="glass empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }}>
+        <span className="empty-ico"><Icon name="flame" size={30} /></span>
+        <h2>Start a streak with friends</h2><p className="mute">Create a group for your daily puzzles, or join one with an invite code.</p>
+        <div className="row-actions"><button className="btn primary" onClick={() => onAdd('create')}><Icon name="plus" size={18} />Create a group</button><button className="btn glass" onClick={() => onAdd('join')}>Join with a code</button></div>
+      </motion.div>}
 
-    {groups && groups.length > 0 && <div className="gcards">
-      {groups.map((g, i) => <GroupCard key={g._id} g={g} cat={cat} i={i} streak={streaks[g._id]} onOpen={() => onOpen(g._id)} />)}
-    </div>}
+      {groups && groups.length > 0 && <div className="gcards">
+        {groups.map((g, i) => <GroupCard key={g._id} g={g} cat={cat} i={i} streak={streaks[g._id]} onOpen={() => onOpen(g._id)} />)}
+      </div>}
+    </>}
   </div>;
 }

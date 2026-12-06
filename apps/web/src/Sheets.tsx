@@ -256,7 +256,7 @@ export function AccountSheet({ user, setUser, open, onClose, logout }: { user: U
   useEffect(() => { if (open) setName(user.displayName); }, [open]);
   return <Sheet open={open} onClose={onClose} title="Account">
     <Field label="Display name"><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></Field>
-    <p className="mute lede">{user.email}</p><Err e={err} />
+    <p className="mute lede">{user.email}{user.username ? ` · @${user.username}` : ' · No username yet — claim one in Friends'}</p><Err e={err} />
     <div className="row-actions"><Btn variant="primary" busy={busy} disabled={!name.trim() || name === user.displayName} onClick={() => run(async () => { setUser(await api('PATCH', '/users/me', { displayName: name })); toast('Name updated'); onClose(); })}>Save name</Btn>
       <Btn onClick={logout}><Icon name="logout" size={16} />Log out</Btn></div>
   </Sheet>;

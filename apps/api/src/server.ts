@@ -9,7 +9,7 @@ import { z, ZodError } from 'zod';
 import { GAMES, getGame, score, computeStreaks, dateInTz, addDays, standingsForMonth } from '@streakd/core';
 import { cfg } from './config.ts';
 import { sendMail } from './mail.ts';
-import { User, RefreshToken, PasswordReset, Group, Membership, Invitation, Submission, Championship } from './models.ts';
+import { User, RefreshToken, PasswordReset, Group, Membership, Invitation, Submission, Championship, Friendship } from './models.ts';
 
 type Role = 'owner' | 'admin' | 'member';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -17,6 +17,10 @@ const uid = (req: FastifyRequest) => (req.user as { sub: string }).sub;
 class HttpError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
 const fail = (s: number, m: string): never => { throw new HttpError(s, m); };
 const strictLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+
+// Usernames: 3-20 chars, lowercase letters, numbers, underscore. Input is
+// lowercased before the check, so "Alex_1" and "alex_1" are the same handle.
+const usernameSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,20}$/, 'Username must be 3-20 lowercase letters, numbers or _');
 
 type SyncDoc = { raw: string; value?: number; success: boolean; points: number | null };
 
@@ -100,7 +104,7 @@ export async function build() {
     reply.setCookie('rt', token, { httpOnly: true, secure: cfg.secure || cfg.sameSite === 'none', sameSite: cfg.sameSite, path: '/auth', maxAge: cfg.refreshDays * 86400 });
     return { accessToken: app.jwt.sign({ sub: userId }), refreshToken: token };
   }
-  const publicUser = (u: any) => ({ id: u._id, email: u.email, displayName: u.displayName });
+  const publicUser = (u: any) => ({ id: u._id, email: u.email, displayName: u.displayName, username: u.username ?? null });
 
   app.get('/health', async () => ({ ok: true }));
 
@@ -112,7 +116,7 @@ export async function build() {
   // ---------- Auth ----------
   const creds = z.object({ email: z.string().email().max(120), password: z.string().min(8).max(100) });
   app.post('/auth/register', strictLimit, async (req, reply) => {
-    const b = creds.extend({ displayName: z.string().trim().min(1).max(40), signupCode: z.string().max(40).optional() }).parse(req.body);
+    const b = creds.extend({ displayName: z.string().trim().min(1).max(40), username: usernameSchema, signupCode: z.string().max(40).optional() }).parse(req.body);
     // Friends-only signup gate: when SIGNUP_CODE is set (hosted instances),
     // registration needs the matching invite code. Unset means open
     // registration, so self-hosters cloning the repo are never locked out.
@@ -120,7 +124,8 @@ export async function build() {
     const code = process.env.SIGNUP_CODE;
     if (code && b.signupCode !== code) fail(403, 'Invite code required');
     if (await User.exists({ email: b.email.toLowerCase() })) fail(409, 'Email already registered');
-    const u = await User.create({ email: b.email, displayName: b.displayName, passwordHash: await bcrypt.hash(b.password, 12) });
+    if (await User.exists({ username: b.username })) fail(409, 'Username already taken');
+    const u = await User.create({ email: b.email, displayName: b.displayName, username: b.username, passwordHash: await bcrypt.hash(b.password, 12) });
     return reply.code(201).send({ user: publicUser(u), ...(await session(reply, String(u._id))) });
   });
   app.post('/auth/login', strictLimit, async (req, reply) => {
@@ -144,8 +149,23 @@ export async function build() {
   });
   app.get('/users/me', A, async (req) => publicUser(await User.findById(uid(req)) ?? fail(401, 'Unauthorized')));
   app.patch('/users/me', A, async (req) => {
-    const b = z.object({ displayName: z.string().trim().min(1).max(40) }).parse(req.body);
-    return publicUser(await User.findByIdAndUpdate(uid(req), b, { new: true }));
+    const b = z.object({ displayName: z.string().trim().min(1).max(40).optional(), username: usernameSchema.optional() }).parse(req.body);
+    const me = uid(req);
+    if (b.username !== undefined) {
+      // Claiming (or changing) a handle: taken by anyone else is a 409.
+      const taken = await User.findOne({ username: b.username }).lean();
+      if (taken && String(taken._id) !== me) fail(409, 'Username already taken');
+    }
+    return publicUser(await User.findByIdAndUpdate(me, b, { new: true }));
+  });
+
+  // Live availability check for the username claim form. Usernames are public
+  // handles (friends find each other by them), so this reveals nothing that
+  // the friends flow doesn't already. Emails are never looked up this way.
+  app.get('/users/username/:username/available', A, async (req) => {
+    const { username } = req.params as { username: string };
+    if (!/^[a-z0-9_]{3,20}$/.test(username.toLowerCase())) fail(400, 'Username must be 3-20 lowercase letters, numbers or _');
+    return { available: !(await User.exists({ username: username.toLowerCase() })) };
   });
 
   app.post('/auth/forgot', strictLimit, async (req) => {
@@ -169,6 +189,109 @@ export async function build() {
 
   // ---------- Games ----------
   app.get('/games', A, async () => GAMES.map(({ id, name, icon, description, direction, inputHint, url }) => ({ id, name, icon, description, direction, inputHint, url })));
+
+  // ---------- Friends ----------
+  // Friends compare scores without sharing a group. Only accepted friends
+  // ever see each other's results; there is no per-user score endpoint, so
+  // a stranger cannot look anyone up. Friendships are keyed by userId, so a
+  // username change never breaks them.
+  const friendShape = (u: any) => ({ userId: String(u._id), displayName: u.displayName, username: u.username ?? null });
+  const oidRe = /^[a-f\d]{24}$/i;
+  /** Any friendship row between two users, either direction and any status. */
+  const between = (a: string, b: string) => Friendship.findOne({ $or: [{ requesterId: a, recipientId: b }, { requesterId: b, recipientId: a }] });
+  /** The other side of an accepted friendship row. */
+  const otherId = (f: any, me: string) => (String(f.requesterId) === me ? String(f.recipientId) : String(f.requesterId));
+
+  // Sending needs a username of your own: until you claim one, friends
+  // cannot find you either, so requests are blocked both ways.
+  app.post('/friends/request', { ...A, ...strictLimit }, async (req, reply) => {
+    const me = uid(req);
+    const { username } = z.object({ username: z.string().trim().min(1).max(20) }).parse(req.body);
+    const meDoc = await User.findById(me).lean();
+    if (!meDoc?.username) fail(400, 'Claim a username first');
+    const target = await User.findOne({ username: username.toLowerCase() }).lean();
+    if (!target) fail(404, 'No user with that username');
+    if (String(target!._id) === me) fail(409, 'You can’t add yourself');
+    if (await between(me, String(target!._id))) fail(409, 'Already friends or request pending');
+    const f = await Friendship.create({ requesterId: me, recipientId: target!._id, status: 'pending' });
+    return reply.code(201).send({ id: String(f._id), status: f.status, user: friendShape(target) });
+  });
+  app.get('/friends/requests', A, async (req) => {
+    const me = uid(req);
+    const [incoming, outgoing] = await Promise.all([
+      Friendship.find({ recipientId: me, status: 'pending' }).sort({ createdAt: -1 }).lean(),
+      Friendship.find({ requesterId: me, status: 'pending' }).sort({ createdAt: -1 }).lean(),
+    ]);
+    const ids = [...incoming.map((f) => f.requesterId), ...outgoing.map((f) => f.recipientId)];
+    const users = new Map((await User.find({ _id: { $in: ids } }).lean()).map((u) => [String(u._id), u]));
+    const shape = (f: any, other: any) => ({ id: String(f._id), status: f.status, createdAt: f.createdAt, user: friendShape(users.get(String(other)) ?? { _id: other, displayName: 'Former member', username: null }) });
+    return { incoming: incoming.map((f) => shape(f, f.requesterId)), outgoing: outgoing.map((f) => shape(f, f.recipientId)) };
+  });
+  app.post('/friends/requests/:id/accept', A, async (req) => {
+    const me = uid(req);
+    const { id } = req.params as { id: string };
+    if (!oidRe.test(id)) fail(404, 'Request not found');
+    const f = await Friendship.findOne({ _id: id, recipientId: me, status: 'pending' });
+    if (!f) fail(404, 'Request not found');
+    f!.status = 'accepted'; await f!.save();
+    const other = await User.findById(f!.requesterId).lean();
+    return { id: String(f!._id), status: f!.status, user: friendShape(other ?? { _id: f!.requesterId, displayName: 'Former member', username: null }) };
+  });
+  app.post('/friends/requests/:id/decline', A, async (req) => {
+    const me = uid(req);
+    const { id } = req.params as { id: string };
+    if (!oidRe.test(id)) fail(404, 'Request not found');
+    const r = await Friendship.deleteOne({ _id: id, recipientId: me, status: 'pending' });
+    if (!r.deletedCount) fail(404, 'Request not found');
+    return { ok: true };
+  });
+  app.get('/friends', A, async (req) => {
+    const me = uid(req);
+    const rows = await Friendship.find({ status: 'accepted', $or: [{ requesterId: me }, { recipientId: me }] }).lean();
+    const users = new Map((await User.find({ _id: { $in: rows.map((f) => otherId(f, me)) } }).lean()).map((u) => [String(u._id), u]));
+    return rows.map((f) => friendShape(users.get(otherId(f, me)) ?? { _id: otherId(f, me), displayName: 'Former member', username: null }));
+  });
+  app.delete('/friends/:userId', A, async (req) => {
+    const me = uid(req);
+    const { userId } = req.params as { userId: string };
+    if (!oidRe.test(userId)) fail(404, 'Friend not found');
+    const f = await between(me, userId);
+    if (!f || f.status !== 'accepted') fail(404, 'Friend not found');
+    await f!.deleteOne(); return { ok: true };
+  });
+
+  // ---------- Friends comparison ----------
+  // UTC calendar date: friends have no shared group timezone. Each game-day
+  // counts once even though the same result is synced across a user's groups,
+  // so month points never double-count. Only preset games (points != null);
+  // custom games carry no points and are per-group by definition.
+  async function compareRow(userId: string, today: string, month: string) {
+    const subs = await Submission.find({ userId, points: { $ne: null } }).select('gameId date raw value success points').lean();
+    const byGameDay = new Map<string, any>();
+    for (const s of subs) { const k = `${s.gameId}|${s.date}`; if (!byGameDay.has(k)) byGameDay.set(k, s); }
+    const days = new Set<string>();
+    let monthPoints = 0;
+    const todayMap: Record<string, { raw: string; value: number | null; success: boolean; points: number }> = {};
+    for (const s of byGameDay.values()) {
+      days.add(s.date);
+      if (s.date.startsWith(month)) monthPoints += s.points ?? 0;
+      if (s.date === today) todayMap[s.gameId] = { raw: s.raw, value: s.value ?? null, success: s.success, points: s.points ?? 0 };
+    }
+    return { today: todayMap, streak: computeStreaks(days, today), monthPoints };
+  }
+  app.get('/friends/compare', A, async (req) => {
+    const me = uid(req);
+    const today = new Date().toISOString().slice(0, 10), month = today.slice(0, 7);
+    const rows = await Friendship.find({ status: 'accepted', $or: [{ requesterId: me }, { recipientId: me }] }).lean();
+    const friendIds = rows.map((f) => otherId(f, me));
+    const users = new Map((await User.find({ _id: { $in: [me, ...friendIds] } }).lean()).map((u) => [String(u._id), u]));
+    const meDoc = users.get(me)!;
+    const players = await Promise.all([me, ...friendIds].map(async (id) => {
+      const u = users.get(id) ?? { _id: id, displayName: 'Former member', username: null };
+      return { ...friendShape(u), you: id === me, ...(await compareRow(id, today, month)) };
+    }));
+    return { date: today, month, players };
+  });
 
   // ---------- Groups ----------
   const tz = z.string().refine((s) => { try { dateInTz(0, s); return true; } catch { return false; } }, 'Unknown timezone');

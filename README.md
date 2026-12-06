@@ -39,6 +39,17 @@ Without Docker, run a local MongoDB, point `MONGODB_URI` at it, then
 Password reset needs SMTP (`SMTP_URL`, `MAIL_FROM`, `APP_URL`). Without it,
 the reset link is printed in the API logs instead of emailed.
 
+## Friends (no shared group needed)
+
+Every account has a unique username (3-20 lowercase letters, numbers or `_`),
+picked at signup; accounts created before usernames claim one in the Friends
+tab. Add friends by username: send a request, they accept, and you can
+compare today's scores per game, streaks and month points in the Friends tab,
+plus a head-to-head view. Only accepted friends see each other's scores;
+nothing about groups is exposed. Comparison uses the UTC calendar date, and
+each game-day counts once even when the same result is synced across groups,
+so month points never double-count.
+
 ## Friends-only signup (optional)
 
 Set `SIGNUP_CODE` on the API host (Render dashboard, or `.env` when

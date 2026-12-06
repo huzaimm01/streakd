@@ -29,7 +29,7 @@ describe('friends-only signup gate', () => {
   });
 
   const register = (email: string, signupCode?: string) =>
-    app.inject({ method: 'POST', url: '/auth/register', payload: { email, password: 'password123', displayName: 'Gate', ...(signupCode !== undefined ? { signupCode } : {}) } });
+    app.inject({ method: 'POST', url: '/auth/register', payload: { email, password: 'password123', displayName: 'Gate', username: email.split('@')[0] + '_u', ...(signupCode !== undefined ? { signupCode } : {}) } });
   const config = () => app.inject({ method: 'GET', url: '/config' });
 
   it('registers openly when SIGNUP_CODE is unset', async () => {

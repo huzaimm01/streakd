@@ -35,7 +35,7 @@ describe('security fixes', () => {
 
   const auth = (userId: string) => ({ authorization: `Bearer ${app.jwt.sign({ sub: userId })}` });
   const mkUser = async (email: string, extra: Record<string, unknown> = {}) => {
-    const r = await app.inject({ method: 'POST', url: '/auth/register', headers: { 'x-forwarded-for': '10.0.0.1' }, payload: { email, password: 'password123', displayName: 'T', ...extra } });
+    const r = await app.inject({ method: 'POST', url: '/auth/register', headers: { 'x-forwarded-for': '10.0.0.1' }, payload: { email, password: 'password123', displayName: 'T', username: email.split('@')[0].replace(/[^a-z0-9]/g, '_'), ...extra } });
     assert.equal(r.statusCode, 201, r.body);
     return r.json().user;
   };
