@@ -1,4 +1,3 @@
-import { AnimatePresence, animate, motion, useDragControls, useIsPresent } from 'framer-motion';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Theme } from './types';
 
@@ -49,15 +48,13 @@ export function useAction() {
   return { err, busy, run, setErr };
 }
 export function CountUp({ value }: { value: number }) {
-  const [v, setV] = useState(0);
-  useEffect(() => { const c = animate(0, value, { duration: 0.9, ease: [0.16, 1, 0.3, 1], onUpdate: (x) => setV(Math.round(x)) }); return () => c.stop(); }, [value]);
-  return <>{v}</>;
+  return <>{value}</>;
 }
 
 // ---------------------------------------------------------------- small pieces
 export const Err = ({ e }: { e: string }) => (e ? <p className="err" role="alert">{e}</p> : null);
 
-export function Btn({ variant = 'glass', busy, className = '', children, ...r }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'glass' | 'danger' | 'quiet'; busy?: boolean }) {
+export function Btn({ variant = 'card', busy, className = '', children, ...r }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'card' | 'danger' | 'quiet'; busy?: boolean }) {
   return <button {...r} className={`btn ${variant} ${className}`} data-busy={busy || undefined} disabled={r.disabled || busy}>{children}</button>;
 }
 
@@ -74,13 +71,13 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className="switch" data-on={on} onClick={() => onChange(!on)}><motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 32 }} /></button>;
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className="switch" data-on={on} onClick={() => onChange(!on)}><span /></button>;
 }
 
 export function Segmented<const T extends string>({ id, options, value, onChange, small }: { id: string; options: { id: T; label?: string; icon?: string }[]; value: T; onChange: (v: T) => void; small?: boolean }) {
   return <div className={'seg' + (small ? ' small' : '')} role="tablist">{options.map((o) => (
     <button key={o.id} role="tab" aria-selected={value === o.id} aria-label={o.label ?? o.id} className="seg-btn" onClick={() => onChange(o.id)}>
-      {value === o.id && <motion.span layoutId={`seg-${id}`} className="seg-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+      {value === o.id && <span className="seg-pill" />}
       <span className="seg-label">{o.icon && <Icon name={o.icon} size={16} />}{o.label}</span>
     </button>))}</div>;
 }
@@ -90,8 +87,8 @@ export const ThemeSwitch = ({ theme, setTheme }: { theme: Theme; setTheme: (t: T
 );
 
 /** The group's two colours as a line: background colour + accent colour. */
-export function ColorLine({ main, accent, delay = 0 }: { main: string; accent: string; delay?: number }) {
-  return <motion.span className="cline" aria-hidden="true" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.25 + delay, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}><i style={{ background: main }} /><i style={{ background: accent }} /></motion.span>;
+export function ColorLine({ main, accent }: { main: string; accent: string }) {
+  return <span className="cline" aria-hidden="true"><i style={{ background: main }} /><i style={{ background: accent }} /></span>;
 }
 
 export const Avatar = ({ name, size = 36 }: { name: string; size?: number }) => (
@@ -108,24 +105,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setItems((i) => i.filter((x) => x.id !== id)), 3200);
   }, []);
   return <ToastCtx.Provider value={push}>{children}
-    <div className="toasts" aria-live="polite"><AnimatePresence>{items.map((t) => (
-      <motion.div key={t.id} layout className={'toast ' + t.kind} initial={{ opacity: 0, y: 24, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>{t.msg}</motion.div>))}</AnimatePresence></div>
+    <div className="toasts" aria-live="polite">{items.map((t) => (
+      <div key={t.id} className={'toast ' + t.kind}>{t.msg}</div>))}</div>
   </ToastCtx.Provider>;
 }
 
 // ---------------------------------------------------------------- sheet (bottom sheet on phones, modal on desktop)
-// An AnimatePresence child stays mounted (invisible) while its exit animation
-// runs, so a closing overlay would still take clicks — the group menu's theme
-// switcher flipped the theme after the menu had visually closed. useIsPresent
-// is false exactly while exiting, so pointer events go off the moment it
-// starts closing.
-function SheetRoot({ children }: { children: ReactNode }) {
-  const isPresent = useIsPresent();
-  return <div className="sheet-root" style={{ pointerEvents: isPresent ? undefined : 'none' }}>{children}</div>;
-}
-
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const mobile = useMedia('(max-width: 640px)'); const drag = useDragControls(); const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null, overflow = document.body.style.overflow;
@@ -133,31 +120,26 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     document.addEventListener('keydown', key); document.body.style.overflow = 'hidden'; panel.current?.focus();
     return () => { document.removeEventListener('keydown', key); document.body.style.overflow = overflow; prev?.focus?.(); };
   }, [open]);
-  return <AnimatePresence>{open && (
-    <SheetRoot>
-      <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      <motion.div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet grain"
-        initial={mobile ? { y: '100%' } : { opacity: 0, y: 24, scale: 0.97 }} animate={mobile ? { y: '0%' } : { opacity: 1, y: 0, scale: 1 }} exit={mobile ? { y: '100%' } : { opacity: 0, y: 12, scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-        drag={mobile ? 'y' : false} dragControls={drag} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.5 }}
-        onDragEnd={(_, i) => (i.offset.y > 110 || i.velocity.y > 600) && onClose()}>
-        <div className="grab" onPointerDown={(e) => drag.start(e)}><span /></div>
+  if (!open) return null;
+  return (
+    <div className="sheet-root">
+      <div className="scrim" onClick={onClose} />
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="sheet">
         <div className="sheet-head"><h2>{title}</h2><button className="icon-btn quiet" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
         <div className="sheet-body">{children}</div>
-      </motion.div>
-    </SheetRoot>)}</AnimatePresence>;
+      </div>
+    </div>);
 }
 
 // ---------------------------------------------------------------- menu (hidden until opened)
 export type MenuItem = 'divider' | { label: string; icon: string; onClick: () => void; danger?: boolean; hidden?: boolean };
 function MenuPop({ top, items, onPick }: { top?: ReactNode; items: MenuItem[]; onPick: (it: Exclude<MenuItem, 'divider'>) => void }) {
-  const isPresent = useIsPresent();
   return (
-    <motion.div role="menu" className="menu-pop" style={{ transformOrigin: 'top right', pointerEvents: isPresent ? 'auto' : 'none' }} initial={{ opacity: 0, scale: 0.9, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -4 }} transition={{ type: 'spring', stiffness: 520, damping: 34 }}>
+    <div role="menu" className="menu-pop">
       {top && <div className="menu-top">{top}</div>}
       {items.map((i, n) => i === 'divider' ? <hr key={n} /> : (
         <button key={i.label} role="menuitem" className={'menu-item' + (i.danger ? ' danger' : '')} onClick={() => onPick(i)}><Icon name={i.icon} size={18} />{i.label}</button>))}
-    </motion.div>);
+    </div>);
 }
 export function Menu({ label, trigger, items, top }: { label: string; trigger: ReactNode; items: MenuItem[]; top?: ReactNode }) {
   const [open, setOpen] = useState(false); const ref = useRef<HTMLDivElement>(null);
@@ -174,7 +156,7 @@ export function Menu({ label, trigger, items, top }: { label: string; trigger: R
     els[(i + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length]?.focus(); e.preventDefault();
   };
   return <div className="menu" ref={ref} onKeyDown={nav}>
-    <motion.button className="icon-btn glass" aria-label={label} aria-haspopup="menu" aria-expanded={open} whileTap={{ scale: 0.9 }} onClick={() => setOpen((o) => !o)}>{trigger}</motion.button>
-    <AnimatePresence>{open && <MenuPop top={top} items={shown} onPick={(it) => { setOpen(false); it.onClick(); }} />}</AnimatePresence>
+    <button className="icon-btn" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{trigger}</button>
+    {open && <MenuPop top={top} items={shown} onPick={(it) => { setOpen(false); it.onClick(); }} />}
   </div>;
 }

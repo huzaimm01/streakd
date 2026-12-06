@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { Heatmap, heatmapStart, type Who } from './Heatmap';
@@ -26,35 +25,35 @@ function useGroupData(id: string) {
 
 const Ring = ({ value, max }: { value: number; max: number }) => (
   <svg viewBox="0 0 80 80" width="76" height="76" className="ring" aria-hidden="true"><circle cx="40" cy="40" r="32" className="ring-track" />
-    <motion.circle cx="40" cy="40" r="32" className="ring-fill" initial={{ pathLength: 0 }} animate={{ pathLength: max ? Math.min(1, value / max) : 0 }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.3 }} /></svg>
+    <circle cx="40" cy="40" r="32" className="ring-fill" pathLength={1} strokeDasharray={`${max ? Math.min(1, value / max) : 0} 1`} /></svg>
 );
 
 // ------------------------------------------------------------- overview
 function Overview({ g, cat, streaks, activity, today, onLog }: { g: Group; cat: CatalogGame[]; streaks: Streaks | null; activity: Activity | null; today: string[]; onLog: () => void }) {
-  if (!streaks) return <div className="skeleton hero-skel glass" />;
+  if (!streaks) return <div className="skeleton hero-skel card" />;
   const day = activity?.days[streaks.today], members = activity?.members ?? g.members?.length ?? 1, o = streaks.overall;
   const line = day?.players ? `${day.players} of ${members} played today` : o.current ? 'Nobody’s played yet. Keep the streak alive.' : 'Log a result to start a streak.';
   return <>
-    <motion.section className="glass-tint grain strip" style={{ '--gtint': g.mainColor } as React.CSSProperties} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}>
+    <section className="card-tint strip" style={{ '--gtint': g.mainColor } as React.CSSProperties}>
       <div className="strip-stat"><div><b className="num"><CountUp value={o.current} /></b><span>day streak</span></div></div>
       <i className="strip-div" />
       <div className="strip-stat"><div><b className="num">{o.longest}</b><span>longest</span></div></div>
       <i className="strip-div" />
       <div className="strip-stat"><div><b className="num">{o.total}</b><span>{plural(o.total, 'active day')}</span></div></div>
       <div className="hero-ring"><Ring value={day?.players ?? 0} max={members} /><span className="num">{day?.players ?? 0}<small>/{members}</small></span></div>
-    </motion.section>
+    </section>
     <p className="mute strip-sub">{line}</p>
     <h2 className="section">Per game</h2>
-    <div className="prows">{g.games.filter((x) => x.active && streaks.perGame[x.gameId]).map((x, i) => {
+    <div className="prows">{g.games.filter((x) => x.active && streaks.perGame[x.gameId]).map((x) => {
       const m = meta(g, cat, x.gameId), s = streaks.perGame[x.gameId], done = today.includes(x.gameId);
-      return <motion.button key={x.gameId} className="glass prow" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.045 }}
+      return <button key={x.gameId} className="card prow"
         onClick={onLog} aria-label={`${m.name}, ${done ? 'logged today' : 'not logged yet'}. Open to log or view today’s results.`}>
         <span className="tile-ico"><Icon name={m.icon} size={18} /></span>
         <span className="prow-name"><b>{m.name}</b><small className="mute">{done ? 'Logged today' : 'Not logged yet'}</small></span>
         <span className="prow-stat"><span className="k">You</span><span className="v num"><Icon name="flame" size={14} />{s.you.current}</span><span className="s">best {s.you.longest}</span></span>
         <span className="prow-stat"><span className="k">Group</span><span className="v num"><Icon name="flame" size={14} />{s.group.current}</span><span className="s">best {s.group.longest}</span></span>
         {done ? <span className="prow-done"><Icon name="check" size={16} /></span> : <span className="prow-pend"><i /></span>}
-      </motion.button>; })}</div>
+      </button>; })}</div>
   </>;
 }
 
@@ -67,20 +66,20 @@ function Board({ g, me, cur }: { g: Group; me: string; cur: string }) {
   const max = d?.standings?.[0]?.total || 1, label = new Date(month + '-01T00:00:00Z').toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return <>
     <div className="month-nav">
-      <button className="icon-btn glass" aria-label="Previous month" onClick={() => setSel(shift(month, -1))}><Icon name="back" /></button>
+      <button className="icon-btn" aria-label="Previous month" onClick={() => setSel(shift(month, -1))}><Icon name="back" /></button>
       <div><h2>{label}</h2><span className={'chip' + (d?.final ? '' : ' live')}>{d ? (d.final ? 'Final' : 'Live') : ' '}</span></div>
-      <button className="icon-btn glass" aria-label="Next month" disabled={month >= cur} onClick={() => setSel(shift(month, 1))}><Icon name="next" /></button>
+      <button className="icon-btn" aria-label="Next month" disabled={month >= cur} onClick={() => setSel(shift(month, 1))}><Icon name="next" /></button>
     </div>
     {err && <p className="err">{err}</p>}
-    {!d && !err && <div className="skeleton glass rows-skel" />}
-    {d && !d.standings.length && <div className="glass empty small"><Icon name="trophy" size={28} /><p className="mute">No scored results this month yet.<br />Log a preset game to get on the board.</p></div>}
-    {d && d.standings.length > 0 && <div className="glass board"><AnimatePresence mode="popLayout" initial={false}>{d.standings.map((s: any, i: number) => (
-      <motion.div key={month + s.userId} layout className="brow" initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ delay: i * 0.04, type: 'spring', stiffness: 300, damping: 28 }}>
-        <motion.span className="bar" initial={{ scaleX: 0 }} animate={{ scaleX: s.total / max }} transition={{ delay: 0.15 + i * 0.04, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} />
+    {!d && !err && <div className="skeleton card rows-skel" />}
+    {d && !d.standings.length && <div className="card empty small"><Icon name="trophy" size={28} /><p className="mute">No scored results this month yet.<br />Log a preset game to get on the board.</p></div>}
+    {d && d.standings.length > 0 && <div className="card board">{d.standings.map((s: any) => (
+      <div key={month + s.userId} className="brow">
+        <span className="bar" style={{ width: `${(s.total / max) * 100}%` }} />
         <span className={`rank r${s.rank}`}>{s.rank === 1 && d.final ? <Icon name="crown" size={16} /> : s.rank}</span>
         <span className="who"><b>{s.displayName}{s.userId === me && <small className="you">you</small>}</b><small className="mute">{s.completed} {plural(s.completed, 'game')} · {s.topScores} perfect</small></span>
         <span className="pts num">{s.total}</span>
-      </motion.div>))}</AnimatePresence></div>}
+      </div>))}</div>}
     <p className="mute fine">Custom games don’t earn points.</p>
   </>;
 }
@@ -88,7 +87,7 @@ function Board({ g, me, cur }: { g: Group; me: string; cur: string }) {
 // ------------------------------------------------------------- activity
 function ActivityView({ g, activity }: { g: Group; activity: Activity | null }) {
   const [who, setWho] = useState<Who>('you');
-  if (!activity) return <div className="skeleton glass rows-skel" />;
+  if (!activity) return <div className="skeleton card rows-skel" />;
   // Stats cover exactly the 20 weeks the heatmap shows, not the full year of data.
   const from = heatmapStart(activity.today);
   const vals = Object.entries(activity.days).filter(([d]) => d >= from).map(([d, v]) => ({ d, n: who === 'you' ? v.you : v.group, p: who === 'you' ? v.you : v.players })).filter((x) => x.p > 0);
@@ -112,7 +111,7 @@ export function GroupView({ g, cat, me, theme, setTheme, back, reload, onLeft, o
   const cur = today?.slice(0, 7) ?? new Date().toLocaleDateString('en-CA').slice(0, 7), close = () => setSheet(null);
   return <div className="page group">
     <header className="top">
-      <button className="icon-btn glass" onClick={back} aria-label="All groups"><Icon name="back" /></button>
+      <button className="icon-btn" onClick={back} aria-label="All groups"><Icon name="back" /></button>
       <div className="ghead"><h1>{g.name}</h1></div>
       <Menu label="Group menu" trigger={<Icon name="more" />} top={<ThemeSwitch theme={theme} setTheme={setTheme} />} items={[
         { label: 'Invite people', icon: 'invite', onClick: () => setSheet('invite'), hidden: !admin }, { label: 'Members', icon: 'users', onClick: () => setSheet('members') },
@@ -123,16 +122,14 @@ export function GroupView({ g, cat, me, theme, setTheme, back, reload, onLeft, o
     {g.description && <p className="mute gdesc">{g.description}</p>}
 
     <div className="seg-wrap"><Segmented id="view" value={view} onChange={(v) => setView(v as View)} options={[{ id: 'overview', label: 'Overview' }, { id: 'board', label: 'Board' }, { id: 'activity', label: 'Activity' }]} /></div>
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={view} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-        {view === 'overview' && <Overview g={g} cat={cat} streaks={streaks} activity={activity} today={loggedToday} onLog={() => setSheet('submit')} />}
-        {view === 'board' && <Board g={g} me={me} cur={cur} />}
-        {view === 'activity' && <ActivityView g={g} activity={activity} />}
-      </motion.div>
-    </AnimatePresence>
+    <div key={view}>
+      {view === 'overview' && <Overview g={g} cat={cat} streaks={streaks} activity={activity} today={loggedToday} onLog={() => setSheet('submit')} />}
+      {view === 'board' && <Board g={g} me={me} cur={cur} />}
+      {view === 'activity' && <ActivityView g={g} activity={activity} />}
+    </div>
 
-    <div className="cta-wrap"><motion.button className="cta" initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 22 }} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }} onClick={() => setSheet('submit')}>
-      <Icon name={done ? 'check' : 'plus'} size={20} />{done ? 'Update today’s results' : 'Log today’s results'}</motion.button></div>
+    <div className="cta-wrap"><button className="cta" onClick={() => setSheet('submit')}>
+      <Icon name={done ? 'check' : 'plus'} size={20} />{done ? 'Update today’s results' : 'Log today’s results'}</button></div>
 
     <SubmitSheet g={g} cat={cat} open={sheet === 'submit'} onClose={close} onSaved={load} />
     <InviteSheet g={g} open={sheet === 'invite'} onClose={close} />

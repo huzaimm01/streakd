@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { api, dropSubmission, queueSubmission, sleep } from './api';
 import { PRESETS, isHex } from './color';
@@ -162,9 +161,9 @@ export function InviteSheet({ g, open, onClose }: { g: Group; open: boolean; onC
   const text = `Join ${g.name} on Streak’d with code ${code}`;
   return <Sheet open={open} onClose={onClose} title="Invite people">
     <p className="mute lede">Codes work for 7 days. Anyone with a code can join.</p>
-    {code ? <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="code-box"><code>{code}</code>
+    {code ? <div className="code-box"><code>{code}</code>
       <div className="row-actions"><Btn onClick={() => navigator.clipboard?.writeText(code).then(() => toast('Code copied'))}><Icon name="copy" size={16} />Copy</Btn>
-        {navigator.share && <Btn variant="primary" onClick={() => navigator.share({ text }).catch(() => {})}>Share</Btn>}</div></motion.div>
+        {navigator.share && <Btn variant="primary" onClick={() => navigator.share({ text }).catch(() => {})}>Share</Btn>}</div></div>
       : <Btn variant="primary" className="block" busy={busy} onClick={() => run(async () => setCode((await api('POST', `/groups/${g._id}/invites`)).code))}>Create invite code</Btn>}
     <Err e={err} />
   </Sheet>;
@@ -182,11 +181,11 @@ export function MembersSheet({ g, me, open, onClose, reload }: { g: Group; me: s
           <span className="avatar sm">{(m.displayName || '?')[0].toUpperCase()}</span><b>{m.displayName ?? 'Former member'}{you && <small className="you">you</small>}</b>
           <span className="chip">{m.role}</span>{can && <Icon name="next" size={16} className="chev" />}
         </button>
-        {sel === uid && <motion.div className="member-actions" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+        {sel === uid && <div className="member-actions">
           {g.role === 'owner' && <Btn onClick={() => act(() => api('PATCH', `/groups/${g._id}/members/${uid}`, { role: m.role === 'admin' ? 'member' : 'admin' }))}>{m.role === 'admin' ? 'Make member' : 'Make admin'}</Btn>}
           {g.role === 'owner' && <ConfirmBtn label="Confirm transfer" onConfirm={() => act(() => api('POST', `/groups/${g._id}/transfer`, { userId: uid }))}>Make owner</ConfirmBtn>}
           <ConfirmBtn label="Confirm remove" onConfirm={() => act(() => api('DELETE', `/groups/${g._id}/members/${uid}`))}>Remove</ConfirmBtn>
-        </motion.div>}
+        </div>}
       </div>; })}</div>}
     <Err e={err} />
   </Sheet>;

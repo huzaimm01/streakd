@@ -1,4 +1,3 @@
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ambient } from './Ambient';
 import { Auth } from './Auth';
@@ -48,7 +47,6 @@ function Shell({ user, setUser, logout }: { user: User; setUser: (u: User) => vo
 
   const g = gid ? (detail?._id === gid ? detail : groups?.find((x) => x._id === gid) ?? null) : null;
   const pal = useMemo(() => (g ? palette(g.mainColor, g.accentColor, mode) : defaultPalette(mode)), [g?.mainColor, g?.accentColor, mode, !!g]);
-  const orbs = g ? pal.orbs : groups?.length ? groups.flatMap((x) => palette(x.mainColor, x.accentColor, mode).orbs.slice(0, 2)) : pal.orbs;
   useEffect(() => applyPalette(pal, mode), [pal, mode]);
 
   const afterChange = async () => { const gs = await loadGroups(); if (gid) await loadDetail(gid); return gs; };
@@ -56,17 +54,11 @@ function Shell({ user, setUser, logout }: { user: User; setUser: (u: User) => vo
 
   return <>
     {waking && <div className="wake-pill" role="status">Waking the server…</div>}
-    <Ambient bg={pal.bg} orbs={orbs} />
-    <AnimatePresence mode="wait" initial={false}>
-      {g ? <motion.div key={'g' + g._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-        <GroupView g={g} cat={cat} me={user.id} theme={theme} setTheme={setTheme} back={() => open(null)} reload={afterChange} openAccount={() => setAccount(true)}
-          onLeft={async () => { open(null); await loadGroups(); }} />
-      </motion.div>
-        : <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-          <Home user={user} setUser={setUser} groups={groups} cat={cat} streaks={streaks} theme={theme} setTheme={setTheme} onOpen={open} onAccount={() => setAccount(true)} onLogout={logout}
-            onAdd={(t) => { setAddTab(t); setAdd(t); }} onLogScores={() => setLogScores(true)} />
-        </motion.div>}
-    </AnimatePresence>
+    <Ambient bg={pal.bg} />
+    {g ? <GroupView g={g} cat={cat} me={user.id} theme={theme} setTheme={setTheme} back={() => open(null)} reload={afterChange} openAccount={() => setAccount(true)}
+        onLeft={async () => { open(null); await loadGroups(); }} />
+      : <Home user={user} setUser={setUser} groups={groups} cat={cat} streaks={streaks} theme={theme} setTheme={setTheme} onOpen={open} onAccount={() => setAccount(true)} onLogout={logout}
+        onAdd={(t) => { setAddTab(t); setAdd(t); }} onLogScores={() => setLogScores(true)} />}
     <AccountSheet user={user} setUser={setUser} open={account} onClose={() => setAccount(false)} logout={logout} />
     <HomeSubmitSheet groups={groups ?? []} cat={cat} open={logScores} onClose={() => setLogScores(false)} onSaved={afterChange} />
     <AddGroupSheet open={!!add} tab={addTab} setTab={setAddTab} onClose={() => setAdd(null)} onDone={async (id) => { setAdd(null); await loadGroups(); open(id); }} />
@@ -90,9 +82,9 @@ export default function App() {
   const logout = async () => { await api('POST', '/auth/logout').catch(() => {}); setToken(null); setUser(null); location.hash = '#/'; };
   // Signed-out screens use the default palette; the Shell takes over once logged in.
   useEffect(() => { if (!user) applyPalette(defaultPalette(mode), mode); }, [user, mode]);
-  return <MotionConfig reducedMotion="user"><ToastProvider>
+  return <ToastProvider>
     {!ready ? <div className="boot" aria-label="Loading">{slow ? <span className="boot-note">Waking up the server, one moment…</span> : null}</div> : user
       ? <Shell user={user} setUser={setUser} logout={logout} />
-      : <><Ambient bg={defaultPalette(mode).bg} orbs={defaultPalette(mode).orbs} /><Auth onAuth={setUser} /></>}
-  </ToastProvider></MotionConfig>;
+      : <><Ambient bg={defaultPalette(mode).bg} /><Auth onAuth={setUser} /></>}
+  </ToastProvider>;
 }

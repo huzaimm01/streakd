@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { plural } from './ui';
 import type { Day } from './types';
@@ -42,16 +41,16 @@ export function Heatmap({ days, today, who, members, games }: { days: Record<str
   const tipText = !tip ? '' : who === 'you' ? `${td?.you ?? 0} of ${games} games` : `${td?.players ?? 0} of ${members} played${td?.group ? ` · ${td.group} results` : ''}`;
   const total = cells.filter(({ d }) => { const v = days[d]; return v && (who === 'you' ? v.you : v.players) > 0; }).length;
 
-  return <div className="hm-card glass">
+  return <div className="hm-card card">
     <div className="hm-wrap">
       <div className="hm" ref={box} role="img" aria-label={`Activity heatmap, ${total} ${plural(total, 'active day')} in the last 20 weeks`} onPointerMove={(e) => e.pointerType !== 'touch' && point(e)} onPointerDown={point} onPointerLeave={() => setTip(null)}>
         <div className="hm-months">{labels.map((l) => <span key={l.col} style={{ gridColumn: l.col + 1 }}>{l.text}</span>)}</div>
         <div className="hm-body">
           <div className="hm-days"><span>Mon</span><span>Wed</span><span>Fri</span></div>
-          <div className="hm-grid">{cells.map(({ d, col }) => <i key={d} data-d={d} className={`l${level(days[d])}${d === today ? ' now' : ''}`} style={{ ['--c' as any]: col }} />)}</div>
+          <div className="hm-grid">{cells.map(({ d }) => <i key={d} data-d={d} className={`l${level(days[d])}${d === today ? ' now' : ''}`} />)}</div>
         </div>
-        <AnimatePresence>{tip && <motion.div key="tip" className="hm-tip" style={{ left: tip.x, top: tip.y }} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-          <b>{fmt(tip.d, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>{tipText}</span></motion.div>}</AnimatePresence>
+        {tip && <div key="tip" className="hm-tip" style={{ left: tip.x, top: tip.y }}>
+          <b>{fmt(tip.d, { weekday: 'short', month: 'short', day: 'numeric' })}</b><span>{tipText}</span></div>}
       </div>
     </div>
   </div>;

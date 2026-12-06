@@ -28,7 +28,7 @@ export function hslToHex({ h, s, l }: HSL) {
 const lum = (hex: string) => { const [r, g, b] = hexToRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const onColor = (hex: string) => (lum(hex) > 0.4 ? '#0b0f1a' : '#ffffff');
 
-export interface Palette { bg: string; fg: string; accent: string; onAccent: string; orbs: string[] }
+export interface Palette { bg: string; fg: string; accent: string; onAccent: string }
 
 /**
  * Turn a group's two raw colours into a readable palette for the current mode.
@@ -41,11 +41,10 @@ export function palette(main: string, accent: string, mode: Mode): Palette {
     // its hue stays, lightness is clamped to a dark band so any pick stays readable.
     const acc = a.l >= 0.6 ? accent : hslToHex({ ...a, l: 0.68 });
     const bg = hslToHex({ h: m.h, s: clamp(m.s, 0, 0.65), l: clamp(m.l, 0.05, 0.14) });
-    return { bg, fg: '#f3f5fb', accent: acc, onAccent: onColor(acc), orbs: [] };
+    return { bg, fg: '#f3f5fb', accent: acc, onAccent: onColor(acc) };
   }
   const acc = a.l <= 0.45 ? accent : hslToHex({ h: m.h, s: clamp(m.s, 0.35, 0.9), l: clamp(m.l, 0.28, 0.4) });
-  return { bg: hslToHex({ h: m.h, s: Math.min(m.s, 0.5) * 0.6, l: 0.955 }), fg: hslToHex({ h: m.h, s: 0.35, l: 0.12 }), accent: acc, onAccent: onColor(acc),
-    orbs: [acc, hslToHex({ h: m.h, s: 0.7, l: 0.8 }), acc] };
+  return { bg: hslToHex({ h: m.h, s: Math.min(m.s, 0.5) * 0.6, l: 0.955 }), fg: hslToHex({ h: m.h, s: 0.35, l: 0.12 }), accent: acc, onAccent: onColor(acc) };
 }
 
 export function applyPalette(p: Palette, mode: Mode) {
@@ -60,7 +59,7 @@ export function applyPalette(p: Palette, mode: Mode) {
 /** The app's own palette when no group is selected: flat midnight navy, navy accent. */
 export function defaultPalette(mode: Mode): Palette {
   const accent = '#4a7de0';
-  if (mode === 'dark') return { bg: '#182238', fg: '#f3f5fb', accent, onAccent: onColor(accent), orbs: [] };
+  if (mode === 'dark') return { bg: '#182238', fg: '#f3f5fb', accent, onAccent: onColor(accent) };
   return palette('#58647E', accent, 'light');
 }
 
