@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { Avatar, Btn, ConfirmBtn, Err, Field, Icon, useAction, useToast } from './ui';
@@ -27,7 +26,7 @@ function ClaimUsername({ user, setUser }: { user: User; setUser: (u: User) => vo
     }, 350);
   };
   const valid = /^[a-z0-9_]{3,20}$/.test(name.trim().toLowerCase());
-  return <motion.div className="glass empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 }}>
+  return <div className="card empty">
     <span className="empty-ico"><Icon name="user" size={30} /></span>
     <h2>Claim a username</h2>
     <p className="mute">Friends find you by username, not email. Pick one to unlock friend requests and comparisons.</p>
@@ -42,7 +41,7 @@ function ClaimUsername({ user, setUser }: { user: User; setUser: (u: User) => vo
         setUser(u); toast('Username claimed');
       })}>Claim username</Btn>
     </div>
-  </motion.div>;
+  </div>;
 }
 
 // ------------------------------------------------------------- friends view
@@ -72,7 +71,7 @@ export function FriendsView({ user, setUser, cat }: { user: User; setUser: (u: U
 
   return <>
     <h2 className="section">Add a friend</h2>
-    <div className="glass add-friend">
+    <div className="card add-friend">
       <input className="input" value={addName} maxLength={20} placeholder="Their username" autoComplete="off" aria-label="Friend's username"
         onChange={(e) => setAddName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && addName.trim()) (e.target as HTMLInputElement).blur(); }} />
       <Btn variant="primary" busy={busy} disabled={!addName.trim()} onClick={() => run(async () => {
@@ -101,16 +100,16 @@ export function FriendsView({ user, setUser, cat }: { user: User; setUser: (u: U
 
     <h2 className="section">Your friends</h2>
     {friends === null && <p className="mute">Loading…</p>}
-    {friends && friends.length === 0 && <div className="glass empty small"><Icon name="users" size={28} /><p className="mute">No friends yet.<br />Add someone by username to compare scores without sharing a group.</p></div>}
+    {friends && friends.length === 0 && <div className="card empty small"><Icon name="users" size={28} /><p className="mute">No friends yet.<br />Add someone by username to compare scores without sharing a group.</p></div>}
     {friends && friends.length > 0 && <div className="members">
       {friends.map((f) => <div key={f.userId} className="member" data-open={sel === f.userId || undefined}>
         <button className="member-row" onClick={() => setSel(sel === f.userId ? null : f.userId)}>
           <Avatar name={f.displayName} size={32} /><b>{f.displayName}<small className="mute"> @{f.username}</small></b>
           <span className="chip">{sel === f.userId ? 'Comparing' : 'Compare'}</span><Icon name="next" size={16} className="chev" />
         </button>
-        {sel === f.userId && <motion.div className="member-actions" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+        {sel === f.userId && <div className="member-actions">
           <ConfirmBtn label="Confirm unfriend" onConfirm={() => run(async () => { await api('DELETE', `/friends/${f.userId}`); setSel(null); toast('Unfriended'); await load(); })}>Unfriend</ConfirmBtn>
-        </motion.div>}
+        </div>}
       </div>)}
     </div>}
 
@@ -118,8 +117,8 @@ export function FriendsView({ user, setUser, cat }: { user: User; setUser: (u: U
 
     <h2 className="section">Today</h2>
     {compare === null && <p className="mute">Loading…</p>}
-    {compare && compare.players.length <= 1 && <div className="glass empty small"><Icon name="users" size={28} /><p className="mute">No one to compare with yet.<br />Add a friend above and their scores will show up here.</p></div>}
-    {compare && compare.players.length > 1 && <div className="glass cmp-wrap"><table className="cmp">
+    {compare && compare.players.length <= 1 && <div className="card empty small"><Icon name="users" size={28} /><p className="mute">No one to compare with yet.<br />Add a friend above and their scores will show up here.</p></div>}
+    {compare && compare.players.length > 1 && <div className="card cmp-wrap"><table className="cmp">
       <thead><tr><th>Game</th><th>You</th>{others.map((p) => <th key={p.userId}>{p.displayName}</th>)}</tr></thead>
       <tbody>{cat.map((g) => <tr key={g.id}>
         <td><span className="cmp-game"><Icon name={g.icon} size={15} />{g.name}</span></td>
@@ -131,7 +130,7 @@ export function FriendsView({ user, setUser, cat }: { user: User; setUser: (u: U
 
 // ------------------------------------------------------------- head-to-head
 function HeadToHead({ me, f, cat, onClose }: { me: ComparePlayer; f: ComparePlayer; cat: CatalogGame[]; onClose: () => void }) {
-  return <motion.div className="glass h2h" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+  return <div className="card h2h">
     <div className="h2h-head"><h3>You vs {f.displayName}</h3><button className="link" onClick={onClose}>Close</button></div>
     <div className="h2h-rows">
       {cat.map((g) => {
@@ -149,5 +148,5 @@ function HeadToHead({ me, f, cat, onClose }: { me: ComparePlayer; f: ComparePlay
       <div><b className="num">{me.monthPoints}</b><span>your points this month</span></div>
       <div><b className="num">{f.monthPoints}</b><span>{f.displayName}’s points this month</span></div>
     </div>
-  </motion.div>;
+  </div>;
 }
