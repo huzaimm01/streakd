@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ambient } from './Ambient';
 import { Auth } from './Auth';
-import { api, flushOutbox, refresh, setToken, subscribeWaking, wake } from './api';
+import { api, flushOutbox, hasStoredRt, refresh, setToken, subscribeWaking, wake } from './api';
 import { applyPalette, defaultPalette, palette } from './color';
 import { GroupView } from './Group';
 import { Home } from './Home';
@@ -68,7 +68,12 @@ function Shell({ user, setUser, logout }: { user: User; setUser: (u: User) => vo
 export default function App() {
   const [user, setUser] = useState<User | null>(null), [ready, setReady] = useState(false), [slow, setSlow] = useState(false);
   const dark = !useMedia('(prefers-color-scheme: light)'), theme = (localStorage.getItem('theme') as Theme) || 'dark', mode: Mode = theme === 'system' ? (dark ? 'dark' : 'light') : theme;
-  useEffect(() => { (async () => { try { if (await refresh()) setUser(await api('GET', '/users/me')); } catch {} setReady(true); })(); }, []);
+  // No saved session means there is nothing to restore: show the sign-in
+  // screen at once instead of waiting on the API while it wakes up.
+  useEffect(() => {
+    if (!hasStoredRt()) { setReady(true); return; }
+    (async () => { try { if (await refresh()) setUser(await api('GET', '/users/me')); } catch {} setReady(true); })();
+  }, []);
   // Wake the server the moment the site opens (and whenever the tab comes
   // back), and push any results saved on this device while it was asleep.
   useEffect(() => {

@@ -9,6 +9,7 @@ let token: string | null = null;
 // token is single-use.
 const RT_KEY = 'streakd-rt';
 function getStoredRt(): string | null { try { return localStorage.getItem(RT_KEY); } catch { return null; } }
+export function hasStoredRt(): boolean { return getStoredRt() !== null; }
 function setStoredRt(rt: string | null) { try { if (rt) localStorage.setItem(RT_KEY, rt); else localStorage.removeItem(RT_KEY); } catch {} }
 
 // --- waking indicator ---
